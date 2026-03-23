@@ -503,7 +503,7 @@ def land_pricer(
         full_name = card.get("name", "")
         front_name = get_card_front_name(card)
         if full_name in commander_names or front_name in commander_names:
-            commander_identity = card.get("color_identity", [])
+            commander_identity = list(set(commander_identity) | set(card.get("color_identity", [])))
             deck_color_identity = list(
                 set(deck_color_identity) | set(commander_identity)
             )
