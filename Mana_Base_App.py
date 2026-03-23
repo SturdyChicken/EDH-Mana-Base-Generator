@@ -446,7 +446,7 @@ use_collection = st.checkbox(
 budget = st.number_input(
     "Budget in USD (enter 100000 as 'infinity', for proxying)",
     min_value=0,
-    max_value=10000,
+    max_value=100000,
     value=100,
     step=10,
 )
