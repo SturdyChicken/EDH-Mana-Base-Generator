@@ -57,6 +57,7 @@ Project Mthodology:
 import Mana_Base_Functions as mbf
 import streamlit as st
 
+# test with: C:\Users\ballen47.ASURITE\AppData\Local\Programs\Python\Python313\python.exe -m streamlit run Mana_Base_App.py
 ### --------------------/ /IMPORT FUNCTIONS\ \-------------------- ###
 
 
@@ -67,8 +68,7 @@ st.title("EDH Mana Base Creator 9000")
 # st.text_area() creates a multi-line text box
 raw_decklist = st.text_area(
     "Paste your decklist here (plain text export from Moxfield)",
-    value="""
-1 Adarkar Wastes
+    value="""1 Adarkar Wastes
 1 An Offer You Can't Refuse
 1 Anguished Unmaking
 1 Arcane Sanctum
@@ -161,8 +161,7 @@ raw_decklist = st.text_area(
 # we prefill this but I guess they can add some?
 available_lands = st.text_area(
     "Available Lands (edit if desired)",
-    value="""
-Adarkar Wastes
+    value="""Adarkar Wastes
 Alpine Meadow
 Arcane Sanctum
 Arctic Treeline
@@ -525,6 +524,115 @@ if st.button("Analyze Decklist"):
 ### --------------------/ /ANALYZE DECKLIST\ \-------------------- ###
 
 
+### --------------------\ \DISPLAY DECK ANALYSIS/ /-------------------- ###
+if st.session_state.get("analyse_complete"):
+    import matplotlib.pyplot as plt
+
+    st.header("Deck Analysis")
+
+    # ------------ Commanders ------------
+    st.subheader("Commander(s)")
+    # decklist["commanders"] is a dict of {card_name: quantity}
+    for commander_name in st.session_state.decklist["commanders"]:
+        st.write(f"**{commander_name}**")
+
+    # ------------ Color Identity ------------
+    color_map = [
+        ("W", "White"),
+        ("U", "Blue"),
+        ("B", "Black"),
+        ("R", "Red"),
+        ("G", "Green"),
+        ("C", "Colorless"),
+    ]
+    # only show colors if they appear in the deck
+    active_colors = [
+        label
+        for (key, label), pip_count in zip(color_map, st.session_state.mana_pips)
+        if pip_count > 0
+    ]
+    st.write("  |  ".join(active_colors))
+
+    # ------------ Mana Pips + Mana Curve ------------
+    st.subheader("Mana Pip Distribution & Mana Curve")
+
+    pip_labels = [
+        key
+        for (key, _), count in zip(color_map, st.session_state.mana_pips)
+        if count > 0
+    ]
+    pip_values = [count for count in st.session_state.mana_pips if count > 0]
+
+    # color index for pie slices
+    pip_colors = {
+        "W": "#CCCCCC",  # light grey
+        "U": "#0E68AB",  # blue
+        "B": "#2D2D2D",  # dark grey/black
+        "R": "#D3202A",  # red
+        "G": "#00733E",  # green
+        "C": "#AAAAAA",  # grey for colorless
+    }
+    slice_colors = [pip_colors[label] for label in pip_labels]
+
+    fig, ax = plt.subplots()
+    # autopct adds the percentage label inside each slice
+    ax.pie(
+        pip_values,
+        labels=pip_labels,
+        colors=slice_colors,
+        autopct="%1.1f%%",
+        startangle=90,
+        # white edge between slices makes them easier to distinguish
+        wedgeprops={"edgecolor": "white", "linewidth": 1.5},
+    )
+    ax.set_title("Mana Pip Distribution")
+    fig.patch.set_facecolor("#0E1117")  # outer figure background
+    ax.set_facecolor("#0E1117")  # inner axes background
+    # recolor all text elements
+    ax.title.set_color("white")
+    for text in ax.texts:  # the percentage and label text inside/outside slices
+        text.set_color("white")
+
+    mana_curve = st.session_state.mana_curve
+
+    # X axis: one label per mana value (0, 1, 2 ... up to the highest in the deck)
+    x_labels = list(range(len(mana_curve)))
+
+    fig2, ax2 = plt.subplots()
+    ax2.bar(
+        x_labels,
+        mana_curve,
+        color="#306DA7",  # neutral blue bar color
+        edgecolor="white",
+        linewidth=0.8,
+    )
+    ax2.set_xlabel("Mana Value")
+    ax2.set_ylabel("Number of Cards")
+    ax2.set_title("Mana Curve")
+    ax2.set_xticks(x_labels)  # only whole numbers
+    ax2.set_ylim(bottom=0)
+    fig2.patch.set_facecolor("#0E1117")
+    ax2.set_facecolor("#0E1117")
+    ax2.title.set_color("white")
+    ax2.xaxis.label.set_color("white")
+    ax2.yaxis.label.set_color("white")
+    # tick labels on both axes
+    ax2.tick_params(colors="white")
+    # the four border lines around the plot area
+    for spine in ax2.spines.values():
+        spine.set_edgecolor("white")
+
+    col1, col2 = st.columns(2)
+    with col1:
+        st.pyplot(fig)
+        plt.close(fig)
+    with col2:
+        st.pyplot(fig2)
+        plt.close(fig2)
+
+### --------------------/ /DISPLAY DECK ANALYSIS\ \-------------------- ###
+
+
 ### --------------------\ \RUN OPTIMIZATION/ /-------------------- ###
 
 ## Ask the user if they would like to consider the recommendation made by the program
@@ -636,4 +744,78 @@ if st.session_state.get("analyse_complete"):
             )
         else:
             st.metric(label="Estimated Cost", value=f"${total_mana_base_cost}")
+
+        st.subheader("Mana Base Cards")
+        images_per_row = 5
+        card_list = list(final_mana_base_data)
+
+        for i in range(0, len(card_list), images_per_row):
+            row_cards = card_list[i : i + images_per_row]
+            cols = st.columns(images_per_row)
+            for col, card in zip(cols, row_cards):
+                with col:
+                    image_uris = card.get("image_uris")
+                    if image_uris:
+                        # use normal for faster load speeds
+                        st.image(
+                            image_uris["normal"],
+                            caption=card.get("name", ""),
+                            width="content",
+                        )
+                    else:
+                        # in case no image is available
+                        st.write(f"No image: {card.get('name', 'Unknown')}")
+
+        # ------------ Untap Probability ------------
+        conditional_tap_lands = [
+            card
+            for card in final_mana_base_data
+            if card.get("untapped_probability", 1) < 1
+        ]
+
+        if conditional_tap_lands:
+            st.subheader("Possible Tapped Lands")
+
+            for i in range(0, len(conditional_tap_lands), images_per_row):
+                row_cards = conditional_tap_lands[i : i + images_per_row]
+                cols = st.columns(images_per_row)
+
+                for col, card in zip(cols, row_cards):
+                    with col:
+                        image_uris = card.get("image_uris")
+                        if image_uris:
+                            st.image(
+                                image_uris["normal"],
+                                caption=f"Untapped: {round(card.get('untapped_probability', 0) * 100, 1)}%",
+                            )
+                        else:
+                            st.write(f"No image: {card.get('name', 'Unknown')}")
+
+        # ------------ Conditional Mana Probability ------------
+        conditional_mana_lands = [
+            card
+            for card in final_mana_base_data
+            if card.get("mana_condition", "none") != "none"
+        ]
+
+        if conditional_mana_lands:
+            st.subheader("Lands With Conditional Mana")
+
+            for i in range(0, len(conditional_mana_lands), images_per_row):
+                row_cards = conditional_mana_lands[i : i + images_per_row]
+                cols = st.columns(images_per_row)
+
+                for col, card in zip(cols, row_cards):
+                    with col:
+                        image_uris = card.get("image_uris")
+                        if image_uris:
+                            prob_on = mbf.verge_probability_color(
+                                card, final_mana_base_data
+                            )
+                            st.image(
+                                image_uris["normal"],
+                                caption=f"Condition active: {round(prob_on * 100, 1)}%",
+                            )
+                        else:
+                            st.write(f"No image: {card.get('name', 'Unknown')}")
         ### --------------------/ /DISPLAY OUTPUTS\ \-------------------- ###
